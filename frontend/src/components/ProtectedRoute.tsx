@@ -2,7 +2,7 @@
 import { Navigate, Outlet } from "react-router-dom";
 
 interface ProtectedRouteProps {
-  allowedRole?: "WORKER" | "EMPLOYER";
+  allowedRole?: "WORKER" | "EMPLOYER" | "ADMIN";
 }
 
 export default function ProtectedRoute({
