@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import API_BASE_URL from "../../services/api";
@@ -13,6 +13,10 @@ import {
   IndianRupee,
   Clock3,
   ClipboardList,
+  Pencil,
+  Trash2,
+  Lock,
+  Unlock,
 } from "lucide-react";
 
 interface Job {
@@ -40,6 +44,10 @@ function ManageJobs() {
   const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [editingJob, setEditingJob] = useState<Job | null>(null);
+  const [editForm, setEditForm] = useState<Partial<Job>>({});
+  const [actionLoading, setActionLoading] = useState(false);
+  const [actionError, setActionError] = useState("");
 
   const fetchJobs = async () => {
     try {
@@ -101,6 +109,87 @@ function ManageJobs() {
       return matchesSearch && matchesStatus;
     });
   }, [jobs, searchTerm, statusFilter]);
+
+  const getAuthHeaders = () => ({
+    Authorization: `Bearer ${localStorage.getItem("token")}`,
+  });
+
+  const startEditing = (job: Job) => {
+    setEditingJob(job);
+    setEditForm({ ...job });
+    setActionError("");
+  };
+
+  const saveJob = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingJob) return;
+    setActionLoading(true);
+    setActionError("");
+    try {
+      await axios.put(`${API_BASE_URL}/api/jobs/${editingJob.id}`, {
+        title: editForm.title,
+        description: editForm.description,
+        requiredSkill: editForm.requiredSkill,
+        location: editForm.location,
+        jobType: editForm.jobType,
+        budget: Number(editForm.budget),
+        startDate: editForm.startDate,
+        durationDays: Number(editForm.durationDays),
+        numberOfWorkers: Number(editForm.numberOfWorkers),
+      }, { headers: getAuthHeaders() });
+      setEditingJob(null);
+      await fetchJobs();
+    } catch (err) {
+      setActionError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || "Unable to update this job."
+          : "Unable to update this job."
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const changeJobStatus = async (job: Job, status: "OPEN" | "CLOSED") => {
+    const action = status === "CLOSED" ? "close" : "reopen";
+    if (!window.confirm(`Are you sure you want to ${action} "${job.title}"?`)) return;
+    setActionLoading(true);
+    setActionError("");
+    try {
+      await axios.patch(`${API_BASE_URL}/api/jobs/${job.id}/status`, { status }, {
+        headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+      });
+      await fetchJobs();
+    } catch (err) {
+      setActionError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || `Unable to ${action} this job.`
+          : `Unable to ${action} this job.`
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const deleteJob = async (job: Job) => {
+    if (!window.confirm(`Permanently delete "${job.title}"? This is allowed only when the job has no applications or bookings.`)) return;
+    setActionLoading(true);
+    setActionError("");
+    try {
+      await axios.delete(`${API_BASE_URL}/api/jobs/${job.id}`, {
+        headers: getAuthHeaders(),
+      });
+      await fetchJobs();
+    } catch (err) {
+      setActionError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || "Unable to delete this job."
+          : "Unable to delete this job."
+      );
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   const getStatusStyle = (status: string) => {
     switch (status?.toUpperCase()) {
@@ -415,18 +504,128 @@ function ManageJobs() {
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/jobs/${job.id}`)}
-                      className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"
-                    >
-                      View Details
-                    </button>
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/jobs/${job.id}`)}
+                        className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-700 transition hover:bg-blue-100"
+                      >
+                        View Details
+                      </button>
+                      {job.status?.toUpperCase() === "OPEN" && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => startEditing(job)}
+                            disabled={actionLoading}
+                            className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                          >
+                            <Pencil size={15} /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => changeJobStatus(job, "CLOSED")}
+                            disabled={actionLoading}
+                            className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                          >
+                            <Lock size={15} /> Close
+                          </button>
+                        </>
+                      )}
+                      {job.status?.toUpperCase() === "CLOSED" && (
+                        <button
+                          type="button"
+                          onClick={() => changeJobStatus(job, "OPEN")}
+                          disabled={actionLoading}
+                          className="inline-flex items-center gap-1 rounded-xl border border-green-200 bg-green-50 px-3 py-2 text-sm font-semibold text-green-800 hover:bg-green-100 disabled:opacity-50"
+                        >
+                          <Unlock size={15} /> Reopen
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => deleteJob(job)}
+                        disabled={actionLoading}
+                        className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                      >
+                        <Trash2 size={15} /> Delete
+                      </button>
+                    </div>
                   </div>
                 </article>
               ))}
             </div>
           </>
+        )}
+        {actionError && (
+          <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+            {actionError}
+          </div>
+        )}
+
+        {editingJob && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4">
+            <form
+              onSubmit={saveJob}
+              className="my-8 w-full max-w-2xl space-y-4 rounded-2xl bg-white p-6 shadow-xl"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="text-xl font-bold text-slate-900">Edit Job</h2>
+                <button type="button" onClick={() => setEditingJob(null)} className="text-slate-500 hover:text-slate-800">✕</button>
+              </div>
+              {([
+                ["title", "Job Title"],
+                ["requiredSkill", "Required Skill"],
+                ["location", "Location"],
+                ["startDate", "Start Date"],
+                ["budget", "Budget (₹)"],
+                ["durationDays", "Duration (days)"],
+                ["numberOfWorkers", "Number of Workers"],
+              ] as const).map(([key, label]) => (
+                <label key={key} className="block text-sm font-semibold text-slate-700">
+                  {label}
+                  <input
+                    required
+                    type={key === "startDate" ? "date" : ["budget", "durationDays", "numberOfWorkers"].includes(key) ? "number" : "text"}
+                    min={key === "budget" || key === "durationDays" || key === "numberOfWorkers" ? 1 : undefined}
+                    step={key === "budget" ? "0.01" : "1"}
+                    value={String(editForm[key] ?? "")}
+                    onChange={(event) => setEditForm((previous) => ({ ...previous, [key]: event.target.value } as Partial<Job>))}
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-normal"
+                  />
+                </label>
+              ))}
+              <label className="block text-sm font-semibold text-slate-700">
+                Job Type
+                <select
+                  value={String(editForm.jobType ?? "ONE_TIME")}
+                  onChange={(event) => setEditForm((previous) => ({ ...previous, jobType: event.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-normal"
+                >
+                  <option value="ONE_TIME">One Time</option>
+                  <option value="RECURRING">Recurring</option>
+                  <option value="LONG_TERM">Long Term</option>
+                </select>
+              </label>
+              <label className="block text-sm font-semibold text-slate-700">
+                Description
+                <textarea
+                  required
+                  rows={4}
+                  value={String(editForm.description ?? "")}
+                  onChange={(event) => setEditForm((previous) => ({ ...previous, description: event.target.value }))}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-normal"
+                />
+              </label>
+              {actionError && <p className="text-sm text-red-600">{actionError}</p>}
+              <div className="flex justify-end gap-3 pt-2">
+                <button type="button" onClick={() => setEditingJob(null)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
+                <button type="submit" disabled={actionLoading} className="rounded-xl bg-blue-700 px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
+                  {actionLoading ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
         )}
       </main>
     </div>
