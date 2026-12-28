@@ -21,7 +21,6 @@ import com.digitalhiring.dto.BookingRescheduleRequest;
 import com.digitalhiring.dto.BookingResponse;
 import com.digitalhiring.dto.BookingStatusRequest;
 import com.digitalhiring.entity.Booking;
-import com.digitalhiring.dto.BookingResponse;
 import com.digitalhiring.service.BookingService;
 import com.digitalhiring.dto.DisputeRequest;
 import com.digitalhiring.dto.BookingCancellationRequest;
