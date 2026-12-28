@@ -14,6 +14,7 @@ import com.digitalhiring.repository.*;
 import org.springframework.security.access.AccessDeniedException;
 import com.digitalhiring.exception.BookingConflictException;
 import com.digitalhiring.entity.DisputeType;
+import com.digitalhiring.entity.DisputeResolutionOutcome;
 
 @Service
 public class BookingService {
@@ -648,6 +649,75 @@ public class BookingService {
             booking.setDisputeRaisedAt(now);
             booking.setStatus(BookingStatus.DISPUTED);
 
+            return bookingRepository.save(booking);
+        }
+
+
+        @Transactional(readOnly = true)
+        public List<Booking> getOpenDisputes(String email) {
+            User user = userRepository.findByEmail(email)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            if (user.getRole() != Role.ADMIN) {
+                throw new AccessDeniedException("Only administrators can view disputes");
+            }
+            return bookingRepository.findByStatus(BookingStatus.DISPUTED);
+        }
+
+        @Transactional
+        public Booking resolveDispute(
+                String email,
+                Long bookingId,
+                DisputeResolutionOutcome outcome,
+                String notes) {
+            User admin = userRepository.findByEmail(email)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            if (admin.getRole() != Role.ADMIN) {
+                throw new AccessDeniedException("Only administrators can resolve disputes");
+            }
+            if (outcome == null || notes == null || notes.isBlank() || notes.trim().length() > 1000) {
+                throw new IllegalArgumentException("A resolution outcome and notes (up to 1000 characters) are required");
+            }
+
+            Booking booking = bookingRepository.findById(bookingId)
+                    .orElseThrow(() -> new RuntimeException("Booking not found"));
+            if (booking.getStatus() != BookingStatus.DISPUTED) {
+                throw new BookingConflictException("Only disputed bookings can be resolved");
+            }
+
+            switch (outcome) {
+                case COMPLETION_APPROVED:
+                    if (booking.getDisputeType() != DisputeType.COMPLETION) {
+                        throw new BookingConflictException("Completion can only be approved for a completion dispute");
+                    }
+                    booking.setStatus(BookingStatus.COMPLETED);
+                    break;
+                case RESCHEDULE_REQUIRED:
+                    booking.setStatus(BookingStatus.ACCEPTED);
+                    break;
+                case CANCELLATION_CONFIRMED:
+                    booking.setStatus(BookingStatus.CANCELLED);
+                    if (booking.getCancelledAt() == null) {
+                        booking.setCancelledAt(LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
+                    }
+                    if (booking.getCancellationReason() == null) {
+                        booking.setCancellationReason("Cancellation confirmed by administrator after dispute review");
+                    }
+                    break;
+                case DISPUTE_REJECTED:
+                    if (booking.getDisputeType() == DisputeType.COMPLETION) {
+                        booking.setStatus(BookingStatus.IN_PROGRESS);
+                    } else {
+                        booking.setStatus(BookingStatus.ACCEPTED);
+                    }
+                    break;
+                default:
+                    throw new IllegalArgumentException("Unsupported dispute resolution outcome");
+            }
+
+            booking.setDisputeResolutionOutcome(outcome);
+            booking.setDisputeResolutionNotes(notes.trim());
+            booking.setDisputeResolvedAt(LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
+            booking.setDisputeResolvedByUserId(admin.getId());
             return bookingRepository.save(booking);
         }
 
