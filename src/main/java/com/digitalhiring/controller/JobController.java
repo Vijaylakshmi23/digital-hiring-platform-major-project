@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 
 import com.digitalhiring.entity.Job;
+import com.digitalhiring.entity.JobStatus;
 import com.digitalhiring.service.JobService;
 
 @RestController
@@ -19,6 +20,18 @@ public class JobController {
 
     public JobController(JobService jobService) {
         this.jobService = jobService;
+    }
+
+    public static class JobStatusRequest {
+        private JobStatus status;
+
+        public JobStatus getStatus() {
+            return status;
+        }
+
+        public void setStatus(JobStatus status) {
+            this.status = status;
+        }
     }
 
     @PostMapping
@@ -43,13 +56,40 @@ public class JobController {
             Authentication authentication) {
 
         return ResponseEntity.ok(
-                jobService.getJobsByEmployer(authentication.getName())  );
+                jobService.getJobsByEmployer(authentication.getName()));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<Job> getJobById(
             @PathVariable Long id) {
         return ResponseEntity.ok(jobService.getJobById(id));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<Job> updateJob(
+            @PathVariable Long id,
+            @Valid @RequestBody Job changes,
+            Authentication authentication) {
+        return ResponseEntity.ok(
+                jobService.updateJob(authentication.getName(), id, changes));
+    }
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<Job> updateJobStatus(
+            @PathVariable Long id,
+            @RequestBody JobStatusRequest request,
+            Authentication authentication) {
+        return ResponseEntity.ok(
+                jobService.updateJobStatus(
+                        authentication.getName(), id, request.getStatus()));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteJob(
+            @PathVariable Long id,
+            Authentication authentication) {
+        jobService.deleteJob(authentication.getName(), id);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/search/location")
@@ -65,5 +105,4 @@ public class JobController {
         return ResponseEntity.ok(
                 jobService.searchJobsBySkill(skill));
     }
-
 }
