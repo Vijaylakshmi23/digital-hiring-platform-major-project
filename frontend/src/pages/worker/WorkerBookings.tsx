@@ -34,6 +34,9 @@ interface Booking {
   status: string;
   disputeReason: string | null;
   disputeRaisedAt: string | null;
+  disputeType?: string | null;
+  cancellationReason?: string | null;
+  cancelledAt?: string | null;
 }
 
 interface Payment {
@@ -617,15 +620,18 @@ function WorkerBookings() {
 
                   const advancePaid = isAdvancePaid(booking.id);
                   const scheduledStart = new Date(booking.startDateTime);
-                  const validStartDate = !Number.isNaN(
-                    scheduledStart.getTime()
-                  );
+                  const scheduledEnd = new Date(booking.endDateTime);
+                  const validStartDate = !Number.isNaN(scheduledStart.getTime());
+                  const validEndDate = !Number.isNaN(scheduledEnd.getTime());
+                  const now = new Date();
 
                   const canStart =
                     booking.status === "ACCEPTED" &&
                     advancePaid &&
                     validStartDate &&
-                    new Date() >= scheduledStart;
+                    validEndDate &&
+                    now >= scheduledStart &&
+                    now <= scheduledEnd;
 
                   const action = actionLoading[booking.id];
                   const actionMessage = actionMessages[booking.id];
@@ -820,6 +826,7 @@ function WorkerBookings() {
                             </div>
 
                             <p className="mt-3 text-sm leading-6 text-gray-700">
+                              <strong>Type:</strong> {booking.disputeType || "COMPLETION"}<br />
                               <strong>Reason:</strong>{" "}
                               {booking.disputeReason ||
                                 "No reason provided"}
@@ -870,10 +877,14 @@ function WorkerBookings() {
                               start time has arrived.
                             </p>
 
-                            {!validStartDate && (
+                            {(!validStartDate || !validEndDate) && (
                               <p className="mt-3 text-sm text-red-600">
-                                The scheduled start date is invalid.
-                                Please contact the employer.
+                                The scheduled work period is invalid. Please contact the employer.
+                              </p>
+                            )}
+                            {validStartDate && validEndDate && now > scheduledEnd && (
+                              <p className="mt-3 text-sm text-red-700">
+                                The scheduled work period has ended. Start Work is disabled. Contact the employer to reschedule or resolve this booking.
                               </p>
                             )}
 
