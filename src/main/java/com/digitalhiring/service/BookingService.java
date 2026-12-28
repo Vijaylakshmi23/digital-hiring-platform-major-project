@@ -13,6 +13,7 @@ import com.digitalhiring.entity.*;
 import com.digitalhiring.repository.*;
 import org.springframework.security.access.AccessDeniedException;
 import com.digitalhiring.exception.BookingConflictException;
+import com.digitalhiring.entity.DisputeType;
 
 @Service
 public class BookingService {
@@ -246,6 +247,11 @@ public class BookingService {
                         "You cannot start this job before its scheduled date and time");
             }
 
+            if (now.isAfter(booking.getEndDateTime())) {
+                throw new BookingConflictException(
+                        "The scheduled work period has ended. Contact the employer to reschedule or resolve this booking.");
+            }
+
             boolean advancePaid = paymentRepository.existsByBookingIdAndPaymentTypeAndStatus(
                         bookingId,
                         PaymentType.ADVANCE,
@@ -302,7 +308,7 @@ public class BookingService {
         }
     
         @Transactional
-        public Booking cancelBooking(String email, Long bookingId) {
+        public Booking cancelBooking(String email, Long bookingId, String reason) {
 
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() ->
@@ -352,6 +358,16 @@ public class BookingService {
                 throw new BookingConflictException(
                 "Only requested or accepted bookings can be cancelled");
         }
+
+        if (reason == null || reason.isBlank()) {
+                throw new IllegalArgumentException("Cancellation reason is required");
+        }
+        if (reason.trim().length() > 1000) {
+                throw new IllegalArgumentException("Cancellation reason cannot exceed 1000 characters");
+        }
+
+        booking.setCancellationReason(reason.trim());
+        booking.setCancelledAt(LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
         booking.setStatus(BookingStatus.CANCELLED);
 
         return bookingRepository.save(booking);
@@ -593,6 +609,48 @@ public class BookingService {
         }
 
         
+
+        @Transactional
+        public Booking reportNoShow(String email, Long bookingId, String reason) {
+            User user = userRepository.findByEmail(email)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+
+            if (user.getRole() != Role.EMPLOYER) {
+                throw new AccessDeniedException("Only the employer can report a worker no-show");
+            }
+
+            Employer employer = employerRepository.findByUserId(user.getId())
+                    .orElseThrow(() -> new RuntimeException("Employer profile not found"));
+
+            Booking booking = bookingRepository.findById(bookingId)
+                    .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+            if (!booking.getJob().getEmployer().getId().equals(employer.getId())) {
+                throw new AccessDeniedException("You cannot report a no-show for another employer's booking");
+            }
+
+            if (booking.getStatus() != BookingStatus.ACCEPTED) {
+                throw new BookingConflictException("Only accepted bookings that have not started can be reported as a no-show");
+            }
+
+            if (reason == null || reason.isBlank() || reason.trim().length() > 1000) {
+                throw new IllegalArgumentException("A no-show reason between 1 and 1000 characters is required");
+            }
+
+            LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Kolkata"));
+            LocalDateTime reportAfter = booking.getStartDateTime().plusHours(2);
+            if (now.isBefore(reportAfter)) {
+                throw new BookingConflictException("A no-show can be reported two hours after the scheduled start time");
+            }
+
+            booking.setDisputeType(DisputeType.NO_SHOW);
+            booking.setDisputeReason(reason.trim());
+            booking.setDisputeRaisedAt(now);
+            booking.setStatus(BookingStatus.DISPUTED);
+
+            return bookingRepository.save(booking);
+        }
+
         @Transactional
         public Booking raiseDispute(String email, Long bookingId, String reason) {
 
@@ -640,8 +698,9 @@ public class BookingService {
                         "Dispute reason cannot exceed 1000 characters");
         }
 
+        booking.setDisputeType(DisputeType.COMPLETION);
         booking.setDisputeReason(reason.trim());
-        booking.setDisputeRaisedAt(LocalDateTime.now());
+        booking.setDisputeRaisedAt(LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
         booking.setStatus(BookingStatus.DISPUTED);
 
         return bookingRepository.save(booking);
