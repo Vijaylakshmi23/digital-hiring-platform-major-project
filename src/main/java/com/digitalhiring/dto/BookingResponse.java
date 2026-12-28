@@ -21,6 +21,9 @@ public class BookingResponse {
     private Double agreedAmount;
     private String disputeReason;
     private LocalDateTime disputeRaisedAt;
+    private String disputeType;
+    private String cancellationReason;
+    private LocalDateTime cancelledAt;
 
     public BookingResponse() {
     }
@@ -44,6 +47,9 @@ public class BookingResponse {
         response.setAgreedAmount(booking.getAgreedAmount());
         response.setDisputeReason(booking.getDisputeReason());
         response.setDisputeRaisedAt(booking.getDisputeRaisedAt());
+        response.setDisputeType(booking.getDisputeType() == null ? null : booking.getDisputeType().name());
+        response.setCancellationReason(booking.getCancellationReason());
+        response.setCancelledAt(booking.getCancelledAt());
 
         return response;
     }
@@ -150,5 +156,29 @@ public class BookingResponse {
 
     public void setDisputeRaisedAt(LocalDateTime disputeRaisedAt) {
         this.disputeRaisedAt = disputeRaisedAt;
+    }
+
+    public String getDisputeType() {
+        return disputeType;
+    }
+
+    public void setDisputeType(String disputeType) {
+        this.disputeType = disputeType;
+    }
+
+    public String getCancellationReason() {
+        return cancellationReason;
+    }
+
+    public void setCancellationReason(String cancellationReason) {
+        this.cancellationReason = cancellationReason;
+    }
+
+    public LocalDateTime getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public void setCancelledAt(LocalDateTime cancelledAt) {
+        this.cancelledAt = cancelledAt;
     }
 }
