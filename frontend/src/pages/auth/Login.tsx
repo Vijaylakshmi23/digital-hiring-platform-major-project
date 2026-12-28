@@ -9,7 +9,7 @@ interface LoginResponse {
   id: number;
   name: string;
   email: string;
-  role: "WORKER" | "EMPLOYER";
+  role: "WORKER" | "EMPLOYER" | "ADMIN";
 }
 
 export default function Login() {
@@ -46,6 +46,8 @@ export default function Login() {
         navigate("/worker/dashboard");
       } else if (data.role === "EMPLOYER") {
         navigate("/employer/dashboard");
+      } else if (data.role === "ADMIN") {
+        navigate("/admin/disputes");
       } else {
         setError("Invalid user role.");
       }
