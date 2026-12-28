@@ -23,6 +23,7 @@ import com.digitalhiring.dto.BookingStatusRequest;
 import com.digitalhiring.entity.Booking;
 import com.digitalhiring.service.BookingService;
 import com.digitalhiring.dto.DisputeRequest;
+import com.digitalhiring.dto.BookingCancellationRequest;
 
 @RestController
 @RequestMapping("/api/bookings")
@@ -85,13 +86,26 @@ public class BookingController {
         @PostMapping("/{bookingId}/cancel")
         public ResponseEntity<BookingResponse> cancelBooking(
                 @PathVariable Long bookingId,
+                @Valid @RequestBody BookingCancellationRequest request,
                 Authentication authentication) {
 
         Booking booking = bookingService.cancelBooking(
-                authentication.getName(), bookingId);
+                authentication.getName(), bookingId, request.getReason());
 
         return ResponseEntity.ok(
                 BookingResponse.fromEntity(booking));
+        }
+
+        @PostMapping("/{bookingId}/no-show")
+        public ResponseEntity<BookingResponse> reportNoShow(
+                @PathVariable Long bookingId,
+                @Valid @RequestBody DisputeRequest request,
+                Authentication authentication) {
+
+        Booking booking = bookingService.reportNoShow(
+                authentication.getName(), bookingId, request.getReason());
+
+        return ResponseEntity.ok(BookingResponse.fromEntity(booking));
         }
 
 
