@@ -11,6 +11,8 @@ public interface JobApplicationRepository
 
     boolean existsByJobIdAndWorkerId(Long jobId, Long workerId);
 
+    boolean existsByJobId(Long jobId);
+
     List<JobApplication> findByWorkerId(Long workerId);
 
     List<JobApplication> findByJobId(Long jobId);
