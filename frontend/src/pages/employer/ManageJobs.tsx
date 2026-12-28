@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import API_BASE_URL from "../../services/api";
@@ -120,7 +120,7 @@ function ManageJobs() {
     setActionError("");
   };
 
-  const saveJob = async (event: React.FormEvent<HTMLFormElement>) => {
+  const saveJob = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editingJob) return;
     setActionLoading(true);
@@ -590,7 +590,7 @@ function ManageJobs() {
                     min={key === "budget" || key === "durationDays" || key === "numberOfWorkers" ? 1 : undefined}
                     step={key === "budget" ? "0.01" : "1"}
                     value={String(editForm[key] ?? "")}
-                    onChange={(event) => setEditForm((previous) => ({ ...previous, [key]: event.target.value }))}
+                    onChange={(event) => setEditForm((previous) => ({ ...previous, [key]: event.target.value } as Partial<Job>))}
                     className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 font-normal"
                   />
                 </label>
