@@ -18,6 +18,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     Optional<Booking> findByJobIdAndWorkerId(
             Long jobId, Long workerId);
 
+    boolean existsByJobId(Long jobId);
+
     boolean existsByJobIdAndWorkerIdAndStatusIn(
         Long jobId,
         Long workerId,
