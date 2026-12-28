@@ -37,6 +37,9 @@ interface Booking {
   disputeType?: string | null;
   cancellationReason?: string | null;
   cancelledAt?: string | null;
+  disputeResolutionOutcome?: string | null;
+  disputeResolutionNotes?: string | null;
+  disputeResolvedAt?: string | null;
 }
 
 interface Payment {
@@ -843,6 +846,20 @@ function WorkerBookings() {
                               The employer has raised a dispute regarding
                               this booking.
                             </p>
+                          </div>
+                        )}
+
+                        {booking.status === "CANCELLED" && booking.cancellationReason && (
+                          <div className="mt-5 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
+                            <strong>Cancellation reason:</strong> {booking.cancellationReason}
+                          </div>
+                        )}
+
+                        {booking.disputeResolutionOutcome && (
+                          <div className="mt-5 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-gray-700">
+                            <strong>Dispute resolution:</strong> {booking.disputeResolutionOutcome.replaceAll("_", " ")}
+                            {booking.disputeResolutionNotes && <p className="mt-2">{booking.disputeResolutionNotes}</p>}
+                            {booking.disputeResolvedAt && <p className="mt-2 text-xs text-gray-500">Resolved: {formatDate(booking.disputeResolvedAt)}</p>}
                           </div>
                         )}
 
