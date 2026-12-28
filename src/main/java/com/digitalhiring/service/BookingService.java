@@ -13,8 +13,6 @@ import com.digitalhiring.entity.*;
 import com.digitalhiring.repository.*;
 import org.springframework.security.access.AccessDeniedException;
 import com.digitalhiring.exception.BookingConflictException;
-import com.digitalhiring.entity.DisputeType;
-import com.digitalhiring.entity.DisputeResolutionOutcome;
 
 @Service
 public class BookingService {
