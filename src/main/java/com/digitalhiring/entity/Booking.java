@@ -45,7 +45,39 @@ public class Booking {
 
     private LocalDateTime disputeRaisedAt;
 
+    @Enumerated(EnumType.STRING)
+    private DisputeType disputeType;
+
+    @Column(length = 1000)
+    private String cancellationReason;
+
+    private LocalDateTime cancelledAt;
+
     public Booking() {
+    }
+
+    public DisputeType getDisputeType() {
+        return disputeType;
+    }
+
+    public void setDisputeType(DisputeType disputeType) {
+        this.disputeType = disputeType;
+    }
+
+    public String getCancellationReason() {
+        return cancellationReason;
+    }
+
+    public void setCancellationReason(String cancellationReason) {
+        this.cancellationReason = cancellationReason;
+    }
+
+    public LocalDateTime getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public void setCancelledAt(LocalDateTime cancelledAt) {
+        this.cancelledAt = cancelledAt;
     }
 
     public Long getId() {
