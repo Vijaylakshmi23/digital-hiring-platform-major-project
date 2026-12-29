@@ -45,7 +45,49 @@ public class Booking {
 
     private LocalDateTime disputeRaisedAt;
 
+    @Enumerated(EnumType.STRING)
+    private DisputeType disputeType;
+
+    @Column(length = 1000)
+    private String cancellationReason;
+
+    private LocalDateTime cancelledAt;
+
+    @Enumerated(EnumType.STRING)
+    private DisputeResolutionOutcome disputeResolutionOutcome;
+
+    @Column(length = 1000)
+    private String disputeResolutionNotes;
+
+    private LocalDateTime disputeResolvedAt;
+
+    private Long disputeResolvedByUserId;
+
     public Booking() {
+    }
+
+    public DisputeType getDisputeType() {
+        return disputeType;
+    }
+
+    public void setDisputeType(DisputeType disputeType) {
+        this.disputeType = disputeType;
+    }
+
+    public String getCancellationReason() {
+        return cancellationReason;
+    }
+
+    public void setCancellationReason(String cancellationReason) {
+        this.cancellationReason = cancellationReason;
+    }
+
+    public LocalDateTime getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public void setCancelledAt(LocalDateTime cancelledAt) {
+        this.cancelledAt = cancelledAt;
     }
 
     public Long getId() {
@@ -134,5 +176,37 @@ public class Booking {
 
     public void setDisputeRaisedAt(LocalDateTime disputeRaisedAt) {
         this.disputeRaisedAt = disputeRaisedAt;
+    }
+
+    public DisputeResolutionOutcome getDisputeResolutionOutcome() {
+        return disputeResolutionOutcome;
+    }
+
+    public void setDisputeResolutionOutcome(DisputeResolutionOutcome outcome) {
+        this.disputeResolutionOutcome = outcome;
+    }
+
+    public String getDisputeResolutionNotes() {
+        return disputeResolutionNotes;
+    }
+
+    public void setDisputeResolutionNotes(String notes) {
+        this.disputeResolutionNotes = notes;
+    }
+
+    public LocalDateTime getDisputeResolvedAt() {
+        return disputeResolvedAt;
+    }
+
+    public void setDisputeResolvedAt(LocalDateTime resolvedAt) {
+        this.disputeResolvedAt = resolvedAt;
+    }
+
+    public Long getDisputeResolvedByUserId() {
+        return disputeResolvedByUserId;
+    }
+
+    public void setDisputeResolvedByUserId(Long userId) {
+        this.disputeResolvedByUserId = userId;
     }
 }

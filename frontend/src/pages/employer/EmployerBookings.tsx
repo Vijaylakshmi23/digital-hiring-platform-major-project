@@ -54,6 +54,12 @@ interface Booking {
   agreedAmount: number;
   disputeReason: string | null;
   disputeRaisedAt: string | null;
+  disputeType?: string | null;
+  cancellationReason?: string | null;
+  cancelledAt?: string | null;
+  disputeResolutionOutcome?: string | null;
+  disputeResolutionNotes?: string | null;
+  disputeResolvedAt?: string | null;
 }
 
 const API_URL = API_BASE_URL;
@@ -372,28 +378,51 @@ function EmployerBookings() {
   };
 
   const cancelBooking = async (bookingId: number) => {
-    if (!window.confirm("Are you sure you want to cancel this booking?")) {
+    const reason = window.prompt("Please provide a reason for cancelling this booking:");
+    if (!reason || !reason.trim()) return;
+    if (reason.trim().length > 1000) {
+      alert("Cancellation reason cannot exceed 1000 characters.");
+      return;
+    }
+    if (!window.confirm("Cancel this booking? Any advance payment will require separate refund review; cancellation does not automatically refund money.")) {
       return;
     }
 
     try {
       const token = localStorage.getItem("token");
-
       await axios.post(
         `${API_URL}/api/bookings/${bookingId}/cancel`,
-        {},
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
+        { reason: reason.trim() },
+        { headers: { Authorization: `Bearer ${token}` } }
       );
-
       await fetchBookings();
-      alert("Booking cancelled successfully!");
+      alert("Booking cancelled. Any paid advance remains subject to refund review.");
     } catch (err) {
       console.error(err);
-      alert("Unable to cancel booking.");
+      alert(axios.isAxiosError(err) ? err.response?.data?.message || "Unable to cancel booking." : "Unable to cancel booking.");
+    }
+  };
+
+  const reportNoShow = async (bookingId: number) => {
+    const reason = window.prompt("Explain why the worker did not arrive or start the scheduled work:");
+    if (!reason || !reason.trim()) return;
+    if (reason.trim().length > 1000) {
+      alert("Reason cannot exceed 1000 characters.");
+      return;
+    }
+    if (!window.confirm("Submit a no-show report? This will place the booking under dispute and keep remaining payment unavailable.")) return;
+    try {
+      const token = localStorage.getItem("token");
+      await axios.post(
+        `${API_URL}/api/bookings/${bookingId}/no-show`,
+        { reason: reason.trim() },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      await fetchBookings();
+      alert("No-show report submitted. The booking is now under dispute.");
+    } catch (err) {
+      console.error(err);
+      alert(axios.isAxiosError(err) ? err.response?.data?.message || "Unable to submit no-show report." : "Unable to submit no-show report.");
     }
   };
 
@@ -783,6 +812,7 @@ function EmployerBookings() {
                         </div>
 
                         <p className="mt-3 text-sm text-gray-700">
+                          <strong>Type:</strong> {booking.disputeType || "COMPLETION"}<br />
                           <strong>Reason:</strong>{" "}
                           {booking.disputeReason || "No reason provided"}
                         </p>
@@ -797,6 +827,20 @@ function EmployerBookings() {
                         <p className="mt-3 text-xs font-semibold text-red-700">
                           This booking is currently under dispute.
                         </p>
+                      </div>
+                    )}
+
+                    {booking.status === "CANCELLED" && booking.cancellationReason && (
+                      <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-700">
+                        <strong>Cancellation reason:</strong> {booking.cancellationReason}
+                      </div>
+                    )}
+
+                    {booking.disputeResolutionOutcome && (
+                      <div className="rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-gray-700">
+                        <strong>Dispute resolution:</strong> {booking.disputeResolutionOutcome.replaceAll("_", " ")}
+                        {booking.disputeResolutionNotes && <p className="mt-2">{booking.disputeResolutionNotes}</p>}
+                        {booking.disputeResolvedAt && <p className="mt-2 text-xs text-gray-500">Resolved: {formatDate(booking.disputeResolvedAt)}</p>}
                       </div>
                     )}
 
@@ -956,6 +1000,15 @@ function EmployerBookings() {
                                 <XCircle size={16} />
                                 Cancel Booking
                               </button>
+                              {new Date() >= new Date(new Date(booking.startDateTime).getTime() + 2 * 60 * 60 * 1000) && (
+                                <button
+                                  onClick={() => reportNoShow(booking.id)}
+                                  className="inline-flex items-center gap-2 rounded-lg border border-red-300 bg-red-50 px-5 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-100"
+                                >
+                                  <ShieldAlert size={16} />
+                                  Report Worker No-Show
+                                </button>
+                              )}
                             </>
                           )}
 

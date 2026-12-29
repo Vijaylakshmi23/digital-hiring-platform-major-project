@@ -23,6 +23,8 @@ import com.digitalhiring.dto.BookingStatusRequest;
 import com.digitalhiring.entity.Booking;
 import com.digitalhiring.service.BookingService;
 import com.digitalhiring.dto.DisputeRequest;
+import com.digitalhiring.dto.BookingCancellationRequest;
+import com.digitalhiring.dto.DisputeResolutionRequest;
 
 @RestController
 @RequestMapping("/api/bookings")
@@ -85,13 +87,26 @@ public class BookingController {
         @PostMapping("/{bookingId}/cancel")
         public ResponseEntity<BookingResponse> cancelBooking(
                 @PathVariable Long bookingId,
+                @Valid @RequestBody BookingCancellationRequest request,
                 Authentication authentication) {
 
         Booking booking = bookingService.cancelBooking(
-                authentication.getName(), bookingId);
+                authentication.getName(), bookingId, request.getReason());
 
         return ResponseEntity.ok(
                 BookingResponse.fromEntity(booking));
+        }
+
+        @PostMapping("/{bookingId}/no-show")
+        public ResponseEntity<BookingResponse> reportNoShow(
+                @PathVariable Long bookingId,
+                @Valid @RequestBody DisputeRequest request,
+                Authentication authentication) {
+
+        Booking booking = bookingService.reportNoShow(
+                authentication.getName(), bookingId, request.getReason());
+
+        return ResponseEntity.ok(BookingResponse.fromEntity(booking));
         }
 
 
@@ -146,6 +161,30 @@ public class BookingController {
                 request.getReason());
 
         return ResponseEntity.ok(BookingResponse.fromEntity(booking));
+        }
+
+        @GetMapping("/admin/disputes")
+        public ResponseEntity<List<BookingResponse>> getOpenDisputes(
+                Authentication authentication) {
+            List<BookingResponse> responses = bookingService
+                    .getOpenDisputes(authentication.getName())
+                    .stream()
+                    .map(BookingResponse::fromEntity)
+                    .toList();
+            return ResponseEntity.ok(responses);
+        }
+
+        @PostMapping("/{bookingId}/resolve")
+        public ResponseEntity<BookingResponse> resolveDispute(
+                @PathVariable Long bookingId,
+                @Valid @RequestBody DisputeResolutionRequest request,
+                Authentication authentication) {
+            Booking booking = bookingService.resolveDispute(
+                    authentication.getName(),
+                    bookingId,
+                    request.getOutcome(),
+                    request.getNotes());
+            return ResponseEntity.ok(BookingResponse.fromEntity(booking));
         }
 
 }

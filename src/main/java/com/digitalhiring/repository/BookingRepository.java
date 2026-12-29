@@ -11,6 +11,8 @@ import com.digitalhiring.entity.Booking;
 
 public interface BookingRepository extends JpaRepository<Booking, Long> {
 
+    List<Booking> findByStatus(BookingStatus status);
+
     List<Booking> findByWorkerId(Long workerId);
 
     List<Booking> findByJobEmployerId(Long employerId);

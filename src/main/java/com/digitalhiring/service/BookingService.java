@@ -246,6 +246,11 @@ public class BookingService {
                         "You cannot start this job before its scheduled date and time");
             }
 
+            if (now.isAfter(booking.getEndDateTime())) {
+                throw new BookingConflictException(
+                        "The scheduled work period has ended. Contact the employer to reschedule or resolve this booking.");
+            }
+
             boolean advancePaid = paymentRepository.existsByBookingIdAndPaymentTypeAndStatus(
                         bookingId,
                         PaymentType.ADVANCE,
@@ -302,7 +307,7 @@ public class BookingService {
         }
     
         @Transactional
-        public Booking cancelBooking(String email, Long bookingId) {
+        public Booking cancelBooking(String email, Long bookingId, String reason) {
 
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() ->
@@ -352,6 +357,16 @@ public class BookingService {
                 throw new BookingConflictException(
                 "Only requested or accepted bookings can be cancelled");
         }
+
+        if (reason == null || reason.isBlank()) {
+                throw new IllegalArgumentException("Cancellation reason is required");
+        }
+        if (reason.trim().length() > 1000) {
+                throw new IllegalArgumentException("Cancellation reason cannot exceed 1000 characters");
+        }
+
+        booking.setCancellationReason(reason.trim());
+        booking.setCancelledAt(LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
         booking.setStatus(BookingStatus.CANCELLED);
 
         return bookingRepository.save(booking);
@@ -593,6 +608,117 @@ public class BookingService {
         }
 
         
+
+        @Transactional
+        public Booking reportNoShow(String email, Long bookingId, String reason) {
+            User user = userRepository.findByEmail(email)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+
+            if (user.getRole() != Role.EMPLOYER) {
+                throw new AccessDeniedException("Only the employer can report a worker no-show");
+            }
+
+            Employer employer = employerRepository.findByUserId(user.getId())
+                    .orElseThrow(() -> new RuntimeException("Employer profile not found"));
+
+            Booking booking = bookingRepository.findById(bookingId)
+                    .orElseThrow(() -> new RuntimeException("Booking not found"));
+
+            if (!booking.getJob().getEmployer().getId().equals(employer.getId())) {
+                throw new AccessDeniedException("You cannot report a no-show for another employer's booking");
+            }
+
+            if (booking.getStatus() != BookingStatus.ACCEPTED) {
+                throw new BookingConflictException("Only accepted bookings that have not started can be reported as a no-show");
+            }
+
+            if (reason == null || reason.isBlank() || reason.trim().length() > 1000) {
+                throw new IllegalArgumentException("A no-show reason between 1 and 1000 characters is required");
+            }
+
+            LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Kolkata"));
+            LocalDateTime reportAfter = booking.getStartDateTime().plusHours(2);
+            if (now.isBefore(reportAfter)) {
+                throw new BookingConflictException("A no-show can be reported two hours after the scheduled start time");
+            }
+
+            booking.setDisputeType(DisputeType.NO_SHOW);
+            booking.setDisputeReason(reason.trim());
+            booking.setDisputeRaisedAt(now);
+            booking.setStatus(BookingStatus.DISPUTED);
+
+            return bookingRepository.save(booking);
+        }
+
+
+        @Transactional(readOnly = true)
+        public List<Booking> getOpenDisputes(String email) {
+            User user = userRepository.findByEmail(email)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            if (user.getRole() != Role.ADMIN) {
+                throw new AccessDeniedException("Only administrators can view disputes");
+            }
+            return bookingRepository.findByStatus(BookingStatus.DISPUTED);
+        }
+
+        @Transactional
+        public Booking resolveDispute(
+                String email,
+                Long bookingId,
+                DisputeResolutionOutcome outcome,
+                String notes) {
+            User admin = userRepository.findByEmail(email)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            if (admin.getRole() != Role.ADMIN) {
+                throw new AccessDeniedException("Only administrators can resolve disputes");
+            }
+            if (outcome == null || notes == null || notes.isBlank() || notes.trim().length() > 1000) {
+                throw new IllegalArgumentException("A resolution outcome and notes (up to 1000 characters) are required");
+            }
+
+            Booking booking = bookingRepository.findById(bookingId)
+                    .orElseThrow(() -> new RuntimeException("Booking not found"));
+            if (booking.getStatus() != BookingStatus.DISPUTED) {
+                throw new BookingConflictException("Only disputed bookings can be resolved");
+            }
+
+            switch (outcome) {
+                case COMPLETION_APPROVED:
+                    if (booking.getDisputeType() != DisputeType.COMPLETION) {
+                        throw new BookingConflictException("Completion can only be approved for a completion dispute");
+                    }
+                    booking.setStatus(BookingStatus.COMPLETED);
+                    break;
+                case RESCHEDULE_REQUIRED:
+                    booking.setStatus(BookingStatus.ACCEPTED);
+                    break;
+                case CANCELLATION_CONFIRMED:
+                    booking.setStatus(BookingStatus.CANCELLED);
+                    if (booking.getCancelledAt() == null) {
+                        booking.setCancelledAt(LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
+                    }
+                    if (booking.getCancellationReason() == null) {
+                        booking.setCancellationReason("Cancellation confirmed by administrator after dispute review");
+                    }
+                    break;
+                case DISPUTE_REJECTED:
+                    if (booking.getDisputeType() == DisputeType.COMPLETION) {
+                        booking.setStatus(BookingStatus.IN_PROGRESS);
+                    } else {
+                        booking.setStatus(BookingStatus.ACCEPTED);
+                    }
+                    break;
+                default:
+                    throw new IllegalArgumentException("Unsupported dispute resolution outcome");
+            }
+
+            booking.setDisputeResolutionOutcome(outcome);
+            booking.setDisputeResolutionNotes(notes.trim());
+            booking.setDisputeResolvedAt(LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
+            booking.setDisputeResolvedByUserId(admin.getId());
+            return bookingRepository.save(booking);
+        }
+
         @Transactional
         public Booking raiseDispute(String email, Long bookingId, String reason) {
 
@@ -640,8 +766,9 @@ public class BookingService {
                         "Dispute reason cannot exceed 1000 characters");
         }
 
+        booking.setDisputeType(DisputeType.COMPLETION);
         booking.setDisputeReason(reason.trim());
-        booking.setDisputeRaisedAt(LocalDateTime.now());
+        booking.setDisputeRaisedAt(LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
         booking.setStatus(BookingStatus.DISPUTED);
 
         return bookingRepository.save(booking);

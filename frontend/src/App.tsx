@@ -20,11 +20,16 @@ import WorkerAvailability from "./pages/worker/WorkerAvailability";
 import EmployerProfile from "./pages/employer/EmployerProfile";
 import DirectHireOffers from "./pages/worker/DirectHireOffers";
 import EmployerDirectHireOffers from "./pages/employer/EmployerDirectHireOffers";
+import AdminDisputes from "./pages/admin/AdminDisputes";
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route element={<ProtectedRoute allowedRole="ADMIN" />}>
+          <Route path="/admin/disputes" element={<AdminDisputes />} />
+        </Route>
+
         {/* Public Routes */}
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
